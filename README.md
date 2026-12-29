@@ -53,6 +53,9 @@ iPhone par http testing ke liye https server ya Info.plist mein ATS exception ch
 - Withdrawals abhi sirf request save karte hain; paisa aap khud bhejte hain.
 - Hosting with https. Live rooms memory mein hain: server restart par live band ho jati hain.
 
+## APK download
+[Sab se nayi APK](https://github.com/tashkeelsaee-max/who-live/releases/latest/download/who-live.apk). Har push par khud banti hai. `API_URL` set na ho to DEMO APK banti hai.
+
 ## GitHub se APK banana (computer par Flutter ke baghair)
 1. Repository ke root mein `.github`, `app`, `server` hon (zip ke `who-live` folder ke andar wali cheezein).
 2. Server kisi hosting par chalayein (GitHub server nahi chalata). Us ka https address lein.

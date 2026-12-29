@@ -40,8 +40,10 @@ class _LiveScreenState extends State<LiveScreen> {
         Api.post('/rooms/$id/leave').ignore();
         return;
       }
-      await room.connect(url!, data['token']);
-      if (isHost) await publish();
+      if (!demo) {
+        await room.connect(url!, data['token']);
+        if (isHost) await publish();
+      }
       final pk = data['room']['pk'];
       if (pk != null && data['opponentToken'] != null) {
         pkOpponentName = 'Opponent';
@@ -236,7 +238,7 @@ class _LiveScreenState extends State<LiveScreen> {
             Expanded(
               flex: 3,
               child: Row(children: [
-                Expanded(child: VideoGrid(room)),
+                Expanded(child: demo ? const Center(child: Text('Demo: yahan live video aayegi')) : VideoGrid(room)),
                 if (pkOpponentName != null) Expanded(child: VideoGrid(opponent)),
               ]),
             ),

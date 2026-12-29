@@ -20,6 +20,9 @@ Future<void> main() async {
     title: 'Who Live',
     navigatorKey: navigator,
     debugShowCheckedModeBanner: false,
+    builder: (context, child) => demo
+        ? Banner(message: 'DEMO', location: BannerLocation.topEnd, child: child!)
+        : child!,
     theme: ThemeData(colorSchemeSeed: const Color(0xFF7C3AED), brightness: Brightness.dark),
     home: Api.token == null ? const AuthScreen() : const HomeScreen(),
   ));

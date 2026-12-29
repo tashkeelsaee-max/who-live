@@ -106,7 +106,9 @@ class _CallScreenState extends State<CallScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(widget.name)),
-        body: connected ? VideoGrid(room) : const Center(child: Text('Call ja rahi hai…')),
+        body: connected
+            ? VideoGrid(room)
+            : Center(child: Text(demo ? 'Demo: yahan video call hogi' : 'Call ja rahi hai…')),
         floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
         floatingActionButton: FloatingActionButton(
           backgroundColor: Colors.red,

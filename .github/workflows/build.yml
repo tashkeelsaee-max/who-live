@@ -16,7 +16,10 @@ jobs:
         working-directory: server
 
   android:
+    needs: server
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -26,6 +29,17 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      # Har build ki signing key same rahe, taake nayi APK purani ke upar install ho
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: test-signing-key-v1
+      - name: Test signing key
+        run: |
+          mkdir -p ~/.android
+          test -f ~/.android/debug.keystore || keytool -genkeypair -keystore ~/.android/debug.keystore \
+            -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
       - name: Android project banana
         working-directory: app
         run: |
@@ -47,9 +61,16 @@ jobs:
         env:
           API_URL: ${{ vars.API_URL }}
         run: |
-          if [ -z "$API_URL" ]; then echo "::warning::API_URL set nahi, app server se connect nahi hogi"; API_URL=https://example.invalid; fi
-          flutter build apk --release --dart-define=API="$API_URL"
-      - uses: actions/upload-artifact@v6
-        with:
-          name: who-live-apk
-          path: app/build/app/outputs/flutter-apk/app-release.apk
+          if [ -z "$API_URL" ]; then MODE="--dart-define=DEMO=true"; else MODE="--dart-define=API=$API_URL"; fi
+          flutter build apk --release --build-number=${{ github.run_number }} $MODE
+          cp build/app/outputs/flutter-apk/app-release.apk ../who-live.apk
+      - name: APK ko Releases mein daalna
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          NOTE="Server se juri hui APK"
+          if [ -z "$API_URL" ]; then NOTE="DEMO APK: server ke baghair, sab data farzi"; fi
+          gh release create "build-${{ github.run_number }}" who-live.apk \
+            --title "Who Live build ${{ github.run_number }}" --notes "$NOTE" --target "$GITHUB_SHA" --latest
