@@ -53,6 +53,9 @@ iPhone par http testing ke liye https server ya Info.plist mein ATS exception ch
 - Withdrawals abhi sirf request save karte hain; paisa aap khud bhejte hain.
 - Hosting with https. Live rooms memory mein hain: server restart par live band ho jati hain.
 
+## Browser mein dekhein
+https://tashkeelsaee-max.github.io/who-live/web/
+
 ## APK download
 [Sab se nayi APK](https://github.com/tashkeelsaee-max/who-live/releases/latest/download/who-live.apk). Har push par khud banti hai. `API_URL` set na ho to DEMO APK banti hai.
 

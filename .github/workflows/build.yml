@@ -62,7 +62,7 @@ jobs:
           API_URL: ${{ vars.API_URL }}
         run: |
           if [ -z "$API_URL" ]; then MODE="--dart-define=DEMO=true"; else MODE="--dart-define=API=$API_URL"; fi
-          flutter build apk --release --build-number=${{ github.run_number }} $MODE
+          flutter build apk --release --target-platform android-arm,android-arm64 --build-number=${{ github.run_number }} $MODE
           cp build/app/outputs/flutter-apk/app-release.apk ../who-live.apk
       - name: APK ko Releases mein daalna
         if: github.ref == 'refs/heads/main'
@@ -74,3 +74,40 @@ jobs:
           if [ -z "$API_URL" ]; then NOTE="DEMO APK: server ke baghair, sab data farzi"; fi
           gh release create "build-${{ github.run_number }}" who-live.apk \
             --title "Who Live build ${{ github.run_number }}" --notes "$NOTE" --target "$GITHUB_SHA" --latest
+
+  web:
+    needs: server
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Browser version banana
+        working-directory: app
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          flutter create --org com.wholive --platforms=web .
+          rm -f test/widget_test.dart
+          flutter pub get
+          if [ -z "$API_URL" ]; then MODE="--dart-define=DEMO=true"; else MODE="--dart-define=API=$API_URL"; fi
+          flutter build web --release --base-href /who-live/web/ $MODE
+      - name: GitHub Pages par daalna
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp -r app/build/web /tmp/site
+          rm -rf /tmp/site/canvaskit /tmp/site/.last_build_id
+          git checkout -- . && git clean -fdq
+          git pull -q origin main
+          rm -rf web && cp -r /tmp/site web && touch .nojekyll
+          git add web .nojekyll
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com \
+            commit -qm "Update browser version" || exit 0
+          git push -q origin HEAD:main
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
