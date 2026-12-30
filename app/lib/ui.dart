@@ -7,7 +7,7 @@ void toast(BuildContext context, Object message) {
       .showSnackBar(SnackBar(content: Text('$message'.replaceFirst('Exception: ', ''))));
 }
 
-/// Koi bhi server wala kaam: error aaye to neeche message dikhao
+/// Runs a server action and shows its error as a message
 Future<void> attempt(BuildContext context, Future<void> Function() action) async {
   try {
     await action();
@@ -16,7 +16,7 @@ Future<void> attempt(BuildContext context, Future<void> Function() action) async
   }
 }
 
-/// Room ke har bande ki video, barabar hisson mein
+/// Everyone publishing video in the room, in equal tiles
 class VideoGrid extends StatelessWidget {
   const VideoGrid(this.room, {super.key});
   final Room room;

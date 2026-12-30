@@ -1,68 +1,42 @@
-# Who Live (version 0.1)
+# Who Live
 
-- `server/` : Node.js backend (koi extra package nahi). Login, live rooms, chat, gifts, coins, multi-guest, PK, paid 1-on-1 call, block/report/ban.
-- `app/` : Flutter app (Android aur iPhone).
+Live streaming app: Flutter (`app/`, Android, iPhone, browser) and a Node.js server (`server/`, no extra packages).
 
-## 1. Zaroori cheezein
-- Node.js 22.13 ya naya
-- Flutter SDK, Android Studio. iPhone ke liye Mac + Xcode.
-- https://cloud.livekit.io par account (live video isi se chalti hai). URL, API key aur secret copy karein.
+- Browser: https://tashkeelsaee-max.github.io/who-live/web/
+- Latest APK: https://github.com/tashkeelsaee-max/who-live/releases/latest/download/who-live.apk
 
-## 2. Server chalayein
-    cd server
-    cp .env.example .env      # phir .env mein values bharein
-    npm test
-    npm start
+Without the `API_URL` variable both are **demo builds**: fake data, no real video, login or money.
 
-## 3. App chalayein
-    cd app
-    flutter create --org com.wholive --platforms=android,ios .
-    flutter pub get
+## Features
+Sign in with Google, TikTok, phone number (SMS) or username. Live rooms with chat, mute, remove, guests (up to 8),
+PK battles, 16 gifts, private chat, paid video calls, Coins and Gold wallet, block, report and ban.
 
-`test/widget_test.dart` ban jaye to delete kar dein. Build mein minSdk ya iOS version ka error aaye to error mein likha number `android/app/build.gradle(.kts)` ya `ios/Podfile` mein rakh dein.
+## Set up the real app
+1. Run `server/` on a host with Node.js 22.13+ (`npm start`). Set the variables listed in `server/.env.example`.
+2. Live video: create a project at https://cloud.livekit.io and set the three `LIVEKIT_` variables.
+3. In the repo: Settings > Secrets and variables > Actions > Variables, add `API_URL` (your server's https address).
+4. Actions > Build > Run workflow.
 
-`android/app/src/main/AndroidManifest.xml` mein `<application>` se upar:
+Never put keys or secrets into this repository.
 
-    <uses-feature android:name="android.hardware.camera"/>
-    <uses-permission android:name="android.permission.INTERNET"/>
-    <uses-permission android:name="android.permission.CAMERA"/>
-    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+### Sign-in providers (each is optional)
+| Provider | Where | Redirect URI |
+|---|---|---|
+| Google | console.cloud.google.com, OAuth client ID (Web application) | `PUBLIC_URL/auth/google/callback` |
+| TikTok | developers.tiktok.com, Login Kit (TikTok must approve the app) | `PUBLIC_URL/auth/tiktok/callback` |
+| Phone | twilio.com, Verify service (paid per SMS) | none |
 
-Sirf testing ke liye (http server), `<application>` tag mein `android:usesCleartextTraffic="true"`.
+## Real money
+Buyers pay to your Easypaisa, JazzCash or bank account (`PAY_` variables) and enter the transaction ID.
+Open `https://your-server/admin`, check that the money really arrived in your account, then approve.
+Withdrawals work the same way: pay the host yourself, then mark it paid. Set `DEV_TOPUP=0`.
 
-`ios/Runner/Info.plist` mein:
+Before taking money:
+- The database is one file (`wholive.db`). The host **must keep its disk** across restarts, and you must back it up.
+  Free hosting that erases files will erase balances.
+- Change the example coin prices in `server/app.js` (`COIN_PACKS`).
+- Google Play and the App Store require their own in-app purchase for coins. This manual flow is for the APK and website.
+- Publish terms and a privacy policy, and check the legal rules for taking payments and paying out where you operate.
 
-    <key>NSCameraUsageDescription</key><string>Live video ke liye camera</string>
-    <key>NSMicrophoneUsageDescription</key><string>Live awaaz ke liye mic</string>
-
-Phir:
-
-    flutter run                                              # Android emulator
-    flutter run --dart-define=API=http://192.168.1.5:3000    # asli phone (apne computer ka IP)
-
-iPhone par http testing ke liye https server ya Info.plist mein ATS exception chahiye.
-
-## 4. Public launch se pehle (abhi nahi bana)
-- Asli coin khareedna: Google Play Billing / Apple In-App Purchase, server par receipt verify karke. `DEV_TOPUP=0` karein.
-- OTP / Google login, profile photo, follow, notifications (app band ho to call nahi aati).
-- Video moderation (nudity/violence), report dekhne ka admin panel, terms aur privacy policy.
-- Withdrawals abhi sirf request save karte hain; paisa aap khud bhejte hain.
-- Hosting with https. Live rooms memory mein hain: server restart par live band ho jati hain.
-
-## Browser mein dekhein
-https://tashkeelsaee-max.github.io/who-live/web/
-
-## APK download
-[Sab se nayi APK](https://github.com/tashkeelsaee-max/who-live/releases/latest/download/who-live.apk). Har push par khud banti hai. `API_URL` set na ho to DEMO APK banti hai.
-
-## GitHub se APK banana (computer par Flutter ke baghair)
-1. Repository ke root mein `.github`, `app`, `server` hon (zip ke `who-live` folder ke andar wali cheezein).
-2. Server kisi hosting par chalayein (GitHub server nahi chalata). Us ka https address lein.
-3. Repo > Settings > Secrets and variables > Actions > Variables: `API_URL` = server ka address.
-4. Actions tab > Build > Run workflow. Khatam hone par `who-live-apk` download karein.
-
-Ye APK testing ke liye hai. Play Store ke liye apni signing key chahiye. iPhone build ke liye Apple Developer account aur signing chahiye (is workflow mein nahi).
+## Not built yet
+Google Play / Apple purchases, notifications while the app is closed, automatic video moderation, profile photos, follow.

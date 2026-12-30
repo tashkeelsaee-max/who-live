@@ -4,7 +4,7 @@ export function livekit(cfg) {
   const token = (identity, name, grant, ttl = 6 * 3600) =>
     signJwt({ iss: cfg.LIVEKIT_API_KEY, sub: String(identity), name, video: grant }, cfg.LIVEKIT_API_SECRET, ttl);
 
-  // LiveKit server ko hukm (kisi ko nikalna, room band karna)
+  // Server-side commands to LiveKit (remove someone, close a room)
   async function admin(method, room, body) {
     if (!cfg.LIVEKIT_URL || !cfg.LIVEKIT_API_SECRET) return;
     const url = `${cfg.LIVEKIT_URL.replace(/^ws/, 'http')}/twirp/livekit.RoomService/${method}`;

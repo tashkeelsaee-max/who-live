@@ -17,11 +17,11 @@ Future<void> showIncomingCall(BuildContext context, Map e) async {
     builder: (c) {
       dialog = c;
       return AlertDialog(
-        title: Text('${e['from']['username']} call kar raha hai'),
-        content: Text('Aap ko har minute ${e['rate'] ~/ 2} diamonds milenge'),
+        title: Text('${e['from']['username']} is calling'),
+        content: Text('You earn ${e['rate'] ~/ 2} Gold per minute'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Kaat dein')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Uthayein')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Decline')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Answer')),
         ],
       );
     },
@@ -53,11 +53,11 @@ class _CallScreenState extends State<CallScreen> {
   void initState() {
     super.initState();
     sub = Api.events.listen((e) {
-      if (e['type'] == 'offline') close('Internet toot gaya');
+      if (e['type'] == 'offline') close('Connection lost');
       if (e['callId'] != callId) return;
       if (e['type'] == 'call_accepted') attempt(context, () => connect(e));
       if (e['type'] == 'call_end') {
-        close(e['reason'] == 'no_coins' ? 'Coins khatam' : 'Call khatam');
+        close(e['reason'] == 'no_coins' ? 'Out of coins' : 'Call ended');
       }
     });
     start();
@@ -108,7 +108,7 @@ class _CallScreenState extends State<CallScreen> {
         appBar: AppBar(title: Text(widget.name)),
         body: connected
             ? VideoGrid(room)
-            : Center(child: Text(demo ? 'Demo: yahan video call hogi' : 'Call ja rahi hai…')),
+            : Center(child: Text(demo ? 'Demo: video call appears here' : 'Calling…')),
         floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
         floatingActionButton: FloatingActionButton(
           backgroundColor: Colors.red,

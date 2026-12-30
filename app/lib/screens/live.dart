@@ -4,7 +4,7 @@ import 'package:livekit_client/livekit_client.dart';
 import '../api.dart';
 import '../ui.dart';
 
-/// roomId null ho to aap host hain (nayi live)
+/// Without a roomId you are the host of a new live
 class LiveScreen extends StatefulWidget {
   const LiveScreen({super.key, this.roomId});
   final String? roomId;
@@ -22,6 +22,9 @@ class _LiveScreenState extends State<LiveScreen> {
   final input = TextEditingController();
   StreamSubscription? sub;
   bool closed = false;
+  String hostName = '';
+  Map? flying; // the gift being animated
+  int flight = 0;
 
   @override
   void initState() {
@@ -35,6 +38,7 @@ class _LiveScreenState extends State<LiveScreen> {
       final data = await Api.post(isHost ? '/rooms' : '/rooms/${widget.roomId}/join');
       id = data['room']['id'];
       url = data['url'];
+      hostName = data['room']['host']['username'];
       viewers = data['room']['viewers'];
       if (closed) {
         Api.post('/rooms/$id/leave').ignore();
@@ -66,7 +70,7 @@ class _LiveScreenState extends State<LiveScreen> {
 
   Future<void> onEvent(Map<String, dynamic> e) async {
     if (e['type'] == 'offline') {
-      close('Internet toot gaya');
+      close('Connection lost');
       return;
     }
     if (e['roomId'] != id || !mounted) return;
@@ -74,17 +78,25 @@ class _LiveScreenState extends State<LiveScreen> {
       case 'chat':
         add(e['user'], e['text']);
       case 'gift':
-        add(e['user'], 'ne ${e['gift']['emoji']} ${e['gift']['name']} bheja');
+        add(e['user'], 'sent ${e['gift']['emoji']} ${e['gift']['name']}');
+        final current = ++flight;
+        setState(() => flying = e);
+        Future.delayed(const Duration(seconds: 3), () {
+          if (mounted && current == flight) setState(() => flying = null);
+        });
       case 'join':
+        add(e['user'], 'joined 👋');
         setState(() => viewers = e['viewers']);
+      case 'muted':
+        toast(context, 'The host muted you');
       case 'leave':
         setState(() => viewers = e['viewers']);
       case 'room_end':
-        close('Live khatam');
+        close('The live has ended');
       case 'kicked':
-        close('Host ne aap ko nikal diya');
+        close('The host removed you');
       case 'guest_request':
-        if (await confirm('${e['user']['username']} guest banna chahta hai', 'Ijazat dein')) {
+        if (await confirm('${e['user']['username']} wants to join as a guest', 'Allow')) {
           act('/approve', {'userId': e['user']['id']});
         }
       case 'guest_approved':
@@ -98,7 +110,7 @@ class _LiveScreenState extends State<LiveScreen> {
           if (mounted) setState(() {});
         });
       case 'pk_invite':
-        if (await confirm('${e['from']['host']['username']} ne PK ke liye bulaya', 'Qabool')) {
+        if (await confirm('${e['from']['host']['username']} invites you to a PK battle', 'Accept')) {
           act('/pk/accept');
         }
       case 'pk_start':
@@ -111,7 +123,7 @@ class _LiveScreenState extends State<LiveScreen> {
         setState(() => score = e['score']);
       case 'pk_end':
         final winner = e['winner'];
-        toast(context, winner == null ? 'PK barabar' : (winner == id ? 'PK jeet gaye!' : 'PK haar gaye'));
+        toast(context, winner == null ? 'PK draw' : (winner == id ? 'You won the PK!' : 'You lost the PK'));
         await opponent.disconnect();
         if (mounted) setState(() => pkOpponentName = null);
     }
@@ -129,7 +141,7 @@ class _LiveScreenState extends State<LiveScreen> {
       await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(title: Text(title), actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Nahi')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('No')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(yes)),
         ]),
       ) ??
@@ -140,27 +152,34 @@ class _LiveScreenState extends State<LiveScreen> {
     closed = true;
     if (reason != null) toast(context, reason);
     final mine = ModalRoute.of(context)!;
-    Navigator.of(context).popUntil((r) => r == mine); // khule dialogs band
+    Navigator.of(context).popUntil((r) => r == mine); // close any open dialogs
     Navigator.of(context).pop();
   }
 
   Future<void> gifts() => attempt(context, () async {
         final List list = await Api.get('/gifts');
+        final me = await Api.get('/me');
         if (!mounted) return;
         showModalBottomSheet(
           context: context,
-          builder: (c) => Wrap(children: [
-            for (final g in list)
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(c);
-                  act('/gift', {'giftId': g['id']});
-                },
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Text('${g['emoji']}\n${g['coins']} coins', textAlign: TextAlign.center),
-                ),
-              ),
+          builder: (c) => Column(children: [
+            Padding(padding: const EdgeInsets.all(12), child: Text('Send a gift   •   🪙 ${me['coins']} coins')),
+            Expanded(
+              child: GridView.extent(maxCrossAxisExtent: 110, childAspectRatio: 0.85, children: [
+                for (final g in list)
+                  InkWell(
+                    onTap: () {
+                      Navigator.pop(c);
+                      act('/gift', {'giftId': g['id']});
+                    },
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Text(g['emoji'], style: const TextStyle(fontSize: 36)),
+                      Text(g['name'], maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text('🪙 ${g['coins']}', style: const TextStyle(color: Colors.amber)),
+                    ]),
+                  ),
+              ]),
+            ),
           ]),
         );
       });
@@ -171,7 +190,7 @@ class _LiveScreenState extends State<LiveScreen> {
         showModalBottomSheet(
           context: context,
           builder: (c) => ListView(children: [
-            const ListTile(title: Text('Kis se PK?')),
+            const ListTile(title: Text('Start a PK battle with')),
             for (final r in rooms.where((r) => r['id'] != id && r['pk'] == null))
               ListTile(
                 title: Text(r['host']['username']),
@@ -197,7 +216,8 @@ class _LiveScreenState extends State<LiveScreen> {
       context: context,
       builder: (c) => Column(mainAxisSize: MainAxisSize.min, children: [
         ListTile(title: Text(user['username'])),
-        if (isHost) item(c, 'Live se nikalein', () async => await Api.post('/rooms/$id/kick', {'userId': user['id']})),
+        if (isHost) item(c, 'Mute', () async => await Api.post('/rooms/$id/mute', {'userId': user['id']})),
+        if (isHost) item(c, 'Remove from live', () async => await Api.post('/rooms/$id/kick', {'userId': user['id']})),
         item(c, 'Block', () async => await Api.post('/users/${user['id']}/block')),
         item(c, 'Report', () async => await Api.post('/users/${user['id']}/report', {'reason': 'live chat, room $id'})),
       ]),
@@ -221,53 +241,110 @@ class _LiveScreenState extends State<LiveScreen> {
     super.dispose();
   }
 
+  Widget round(IconData icon, VoidCallback onPressed, [Color color = Colors.black45]) => Padding(
+        padding: const EdgeInsets.all(3),
+        child: IconButton.filled(style: IconButton.styleFrom(backgroundColor: color, foregroundColor: Colors.white), onPressed: onPressed, icon: Icon(icon)),
+      );
+
+  Widget pill(String text) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(20)),
+        child: Text(text),
+      );
+
+  Widget video() => Row(children: [
+        Expanded(
+          child: demo
+              ? Container(
+                  decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF4C1D95), Color(0xFF111111)])),
+                  alignment: const Alignment(0, -0.4),
+                  child: const Text('Demo: live video appears here'),
+                )
+              : VideoGrid(room),
+        ),
+        if (pkOpponentName != null) Expanded(child: VideoGrid(opponent)),
+      ]);
+
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: SafeArea(
-          child: Column(children: [
-            Row(children: [
-              IconButton(onPressed: close, icon: const Icon(Icons.close)),
-              Text('👁 $viewers'),
+        backgroundColor: Colors.black,
+        body: Stack(children: [
+          Positioned.fill(child: video()),
+          SafeArea(
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Row(children: [
+                  Flexible(child: pill('🔴 $hostName   👁 $viewers')),
+                  const Spacer(),
+                  if (pkOpponentName != null)
+                    pill('PK  ${score[id] ?? 0} : ${score.entries.where((s) => s.key != id).map((s) => s.value).join()}'),
+                  round(Icons.close, close),
+                ]),
+              ),
               const Spacer(),
-              if (pkOpponentName != null)
-                Text('PK  ${score[id] ?? 0} : ${score.entries.where((s) => s.key != id).map((s) => s.value).join()}'),
-              const Spacer(),
-              if (isHost) IconButton(onPressed: invitePk, icon: const Icon(Icons.sports_mma)),
-              if (!isHost) IconButton(onPressed: () => act('/request'), icon: const Icon(Icons.person_add)),
+              SizedBox(
+                height: MediaQuery.sizeOf(context).height * 0.35,
+                child: ListView(reverse: true, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
+                  for (final m in messages)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: GestureDetector(
+                        onTap: () => userMenu(m['user']),
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: pill('${m['user']['username']}: ${m['text']}'),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [
+                  for (final emoji in const ['👋', '❤️', '😂', '🔥', '👏', '😍', '🎉'])
+                    TextButton(onPressed: () => act('/chat', {'text': emoji}), child: Text(emoji, style: const TextStyle(fontSize: 22))),
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Row(children: [
+                  Expanded(
+                    child: TextField(
+                      controller: input,
+                      onSubmitted: (_) => sendChat(),
+                      decoration: InputDecoration(
+                        hintText: 'Say something…',
+                        filled: true,
+                        fillColor: Colors.black45,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(30)),
+                      ),
+                    ),
+                  ),
+                  round(Icons.send, sendChat),
+                  if (isHost) round(Icons.sports_mma, invitePk, Colors.deepOrange),
+                  if (!isHost) round(Icons.person_add, () => act('/request')),
+                  if (!isHost) round(Icons.card_giftcard, gifts, Colors.pink),
+                ]),
+              ),
             ]),
-            Expanded(
-              flex: 3,
-              child: Row(children: [
-                Expanded(child: demo ? const Center(child: Text('Demo: yahan live video aayegi')) : VideoGrid(room)),
-                if (pkOpponentName != null) Expanded(child: VideoGrid(opponent)),
-              ]),
-            ),
-            Expanded(
-              flex: 2,
-              child: ListView(reverse: true, children: [
-                for (final m in messages)
-                  ListTile(
-                    dense: true,
-                    title: Text('${m['user']['username']}: ${m['text']}'),
-                    onLongPress: () => userMenu(m['user']),
-                  ),
-              ]),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Row(children: [
-                Expanded(
-                  child: TextField(
-                    controller: input,
-                    onSubmitted: (_) => sendChat(),
-                    decoration: const InputDecoration(hintText: 'Kuch likhein…'),
-                  ),
+          ),
+          if (flying != null)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: TweenAnimationBuilder<double>(
+                  key: ValueKey(flight),
+                  tween: Tween(begin: 0, end: 1),
+                  duration: const Duration(milliseconds: 700),
+                  curve: Curves.elasticOut,
+                  builder: (context, t, child) => Transform.scale(scale: t, child: child),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Text(flying!['gift']['emoji'], style: const TextStyle(fontSize: 110)),
+                    pill('${flying!['user']['username']} sent ${flying!['gift']['name']}'),
+                  ]),
                 ),
-                IconButton(onPressed: sendChat, icon: const Icon(Icons.send)),
-                if (!isHost) IconButton(onPressed: gifts, icon: const Icon(Icons.card_giftcard)),
-              ]),
+              ),
             ),
-          ]),
-        ),
+        ]),
       );
 }

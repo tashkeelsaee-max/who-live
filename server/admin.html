@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Who Live Admin</title>
+<style>body{font-family:system-ui;max-width:720px;margin:auto;padding:16px}div.card{border:1px solid #ccc;border-radius:8px;padding:10px;margin:8px 0;overflow-wrap:anywhere}button,input{padding:8px;margin:4px}</style>
+<h1>Who Live Admin</h1>
+<input id="key" type="password" placeholder="Admin key"><button id="load">Load</button>
+<p id="msg"></p>
+<h2>Coin purchases to verify</h2><div id="topups"></div>
+<h2>Withdrawals to pay</h2><div id="withdrawals"></div>
+<h2>Reports</h2><div id="reports"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+async function api(method, path) {
+  const res = await fetch(path, { method, headers: { 'x-admin-key': $('key').value } });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error);
+  return data;
+}
+function card(box, text, actions) {
+  const d = document.createElement('div');
+  d.className = 'card';
+  d.textContent = text; // user input is never treated as HTML
+  d.append(document.createElement('br'));
+  for (const [label, path] of actions) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.onclick = async () => {
+      if (!confirm(label + '?\n' + text)) return;
+      try { await api('POST', path); await load(); } catch (e) { $('msg').textContent = e.message; }
+    };
+    d.append(b);
+  }
+  $(box).append(d);
+}
+async function load() {
+  try {
+    const q = await api('GET', '/admin/queue');
+    for (const id of ['topups', 'withdrawals', 'reports']) $(id).textContent = '';
+    for (const t of q.topups) card('topups', `#${t.id} ${t.username}: ${t.coins} coins for ${t.price} ${t.currency} via ${t.method}, transaction ID ${t.txn}`,
+      [['Money received: approve', `/admin/topups/${t.id}/approve`], ['Reject', `/admin/topups/${t.id}/reject`]]);
+    for (const w of q.withdrawals) card('withdrawals', `#${w.id} ${w.username}: ${w.gold} Gold to ${w.method} ${w.account}`,
+      [['I have paid', `/admin/withdrawals/${w.id}/approve`], ['Reject and refund', `/admin/withdrawals/${w.id}/reject`]]);
+    for (const r of q.reports) card('reports', `User ${r.reporter} reported user ${r.target}: ${r.reason}`, [['Ban user', `/admin/ban/${r.target}`]]);
+    $('msg').textContent = 'Loaded';
+  } catch (e) { $('msg').textContent = e.message; }
+}
+$('load').onclick = load;
+</script>

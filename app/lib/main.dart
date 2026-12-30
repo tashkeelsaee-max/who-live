@@ -10,7 +10,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Api.restore();
 
-  // Incoming call kisi bhi screen par aa sakti hai
+  // An incoming call can arrive on any screen
   Api.events.where((e) => e['type'] == 'call_invite').listen((e) {
     final context = navigator.currentContext;
     if (context != null) showIncomingCall(context, e);
