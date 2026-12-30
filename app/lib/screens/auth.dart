@@ -134,8 +134,12 @@ class _AuthScreenState extends State<AuthScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(32), children: [
-              Text('Who Live', textAlign: TextAlign.center, style: Theme.of(context).textTheme.displaySmall),
-              const Text('Go live. Chat. Send gifts.', textAlign: TextAlign.center),
+              Center(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(32),
+                  child: Image.asset('assets/logo.png', width: 220, height: 220, semanticLabel: 'Who Live'),
+                ),
+              ),
               const SizedBox(height: 32),
               provider('Continue with Google', Icons.g_mobiledata, Colors.white, Colors.black, () => oauth('google', 'Google')),
               provider('Continue with TikTok', Icons.music_note, Colors.black, Colors.white, () => oauth('tiktok', 'TikTok')),

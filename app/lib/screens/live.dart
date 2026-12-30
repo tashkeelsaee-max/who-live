@@ -81,7 +81,7 @@ class _LiveScreenState extends State<LiveScreen> {
         add(e['user'], 'sent ${e['gift']['emoji']} ${e['gift']['name']}');
         final current = ++flight;
         setState(() => flying = e);
-        Future.delayed(const Duration(seconds: 3), () {
+        Future.delayed(Duration(seconds: e['gift']['animated'] == true ? 5 : 3), () {
           if (mounted && current == flight) setState(() => flying = null);
         });
       case 'join':
@@ -173,7 +173,7 @@ class _LiveScreenState extends State<LiveScreen> {
                       act('/gift', {'giftId': g['id']});
                     },
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Text(g['emoji'], style: const TextStyle(fontSize: 36)),
+                      giftArt(g, 56),
                       Text(g['name'], maxLines: 1, overflow: TextOverflow.ellipsis),
                       Text('🪙 ${g['coins']}', style: const TextStyle(color: Colors.amber)),
                     ]),
@@ -339,7 +339,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   curve: Curves.elasticOut,
                   builder: (context, t, child) => Transform.scale(scale: t, child: child),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Text(flying!['gift']['emoji'], style: const TextStyle(fontSize: 110)),
+                    giftArt(flying!['gift'], flying!['gift']['animated'] == true ? (MediaQuery.sizeOf(context).shortestSide * 0.85).clamp(0, 414).toDouble() : 160),
                     pill('${flying!['user']['username']} sent ${flying!['gift']['name']}'),
                   ]),
                 ),

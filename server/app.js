@@ -6,6 +6,8 @@ import { signJwt, verifyJwt, hashPassword, checkPassword } from './auth.js';
 import { livekit } from './livekit.js';
 import { providers, HttpError, fail } from './providers.js';
 
+// Gifts with their own animation in app/assets/gifts/<id>.gif
+const ANIMATED = ['giftbox', 'teddyfamily', 'helicopter', 'royalcar', 'goldmountain', 'jets', 'coronation'];
 export const GIFTS = [
   ['rose', 'Rose', '🌹', 1], ['lollipop', 'Lollipop', '🍭', 5], ['heart', 'Heart', '💖', 10],
   ['icecream', 'Ice Cream', '🍦', 20], ['coffee', 'Coffee', '☕', 30], ['cake', 'Cake', '🎂', 50],
@@ -13,7 +15,15 @@ export const GIFTS = [
   ['fireworks', 'Fireworks', '🎆', 399], ['car', 'Sports Car', '🏎️', 500], ['yacht', 'Yacht', '🛥️', 999],
   ['rocket', 'Rocket', '🚀', 1500], ['castle', 'Castle', '🏰', 2999], ['lion', 'Lion King', '🦁', 4999],
   ['galaxy', 'Galaxy', '🌌', 9999],
-].map(([id, name, emoji, coins]) => ({ id, name, emoji, coins }));
+  ['giftbox', 'Surprise Box', '🎁', 99],
+  ['teddyfamily', 'Teddy Family', '🧸', 999],
+  ['helicopter', 'Royal Helicopter', '🚁', 2999],
+  ['royalcar', 'Royal Car', '🚘', 4999],
+  ['goldmountain', 'Gold Mountain', '💎', 9999],
+  ['jets', 'Jet Squadron', '✈️', 19999],
+  ['coronation', 'Coronation', '🤴', 29999],
+].map(([id, name, emoji, coins]) => ({ id, name, emoji, coins, animated: ANIMATED.includes(id) }))
+  .sort((a, b) => a.coins - b.coins);
 // Example prices. Change them to your own before taking real payments.
 export const COIN_PACKS = [[100, 150], [500, 700], [1000, 1350], [5000, 6500], [10000, 12500]]
   .map(([coins, price]) => ({ id: `c${coins}`, coins, price }));

@@ -7,6 +7,16 @@ void toast(BuildContext context, Object message) {
       .showSnackBar(SnackBar(content: Text('$message'.replaceFirst('Exception: ', ''))));
 }
 
+/// A gift's picture: its animation if it has one, otherwise the emoji
+Widget giftArt(Map gift, double size) {
+  final emoji = Text('${gift['emoji']}', style: TextStyle(fontSize: size * 0.7));
+  if (gift['animated'] != true) return SizedBox(height: size, child: Center(child: emoji));
+  return ClipRRect(
+    borderRadius: BorderRadius.circular(size * 0.12),
+    child: Image.asset('assets/gifts/${gift['id']}.gif', width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => emoji),
+  );
+}
+
 /// Runs a server action and shows its error as a message
 Future<void> attempt(BuildContext context, Future<void> Function() action) async {
   try {

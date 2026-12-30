@@ -44,6 +44,7 @@ jobs:
         working-directory: app
         run: |
           flutter create --org com.wholive --platforms=android .
+          cp -r icons/android/. android/app/src/main/res/
           rm -f test/widget_test.dart
           python3 - <<'PY'
           path = 'android/app/src/main/AndroidManifest.xml'
@@ -93,6 +94,8 @@ jobs:
           API_URL: ${{ vars.API_URL }}
         run: |
           flutter create --org com.wholive --platforms=web .
+          cp -r icons/web/. web/
+          sed -i 's/<title>who_live<\/title>/<title>Who Live<\/title>/' web/index.html
           rm -f test/widget_test.dart
           flutter pub get
           if [ -z "$API_URL" ]; then MODE="--dart-define=DEMO=true"; else MODE="--dart-define=API=$API_URL"; fi

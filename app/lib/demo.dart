@@ -6,11 +6,20 @@ const _names = [
   ['fireworks', 'Fireworks', '🎆', 399], ['car', 'Sports Car', '🏎️', 500], ['yacht', 'Yacht', '🛥️', 999],
   ['rocket', 'Rocket', '🚀', 1500], ['castle', 'Castle', '🏰', 2999], ['lion', 'Lion King', '🦁', 4999],
   ['galaxy', 'Galaxy', '🌌', 9999],
+  ['giftbox', 'Surprise Box', '🎁', 99],
+  ['teddyfamily', 'Teddy Family', '🧸', 999],
+  ['helicopter', 'Royal Helicopter', '🚁', 2999],
+  ['royalcar', 'Royal Car', '🚘', 4999],
+  ['goldmountain', 'Gold Mountain', '💎', 9999],
+  ['jets', 'Jet Squadron', '✈️', 19999],
+  ['coronation', 'Coronation', '🤴', 29999],
 ];
+const _animated = ['giftbox', 'teddyfamily', 'helicopter', 'royalcar', 'goldmountain', 'jets', 'coronation'];
 final _gifts = [
-  for (final g in _names) <String, dynamic>{'id': g[0], 'name': g[1], 'emoji': g[2], 'coins': g[3]},
-];
-int _coins = 2000;
+  for (final g in _names)
+    <String, dynamic>{'id': g[0], 'name': g[1], 'emoji': g[2], 'coins': g[3], 'animated': _animated.contains(g[0])},
+]..sort((a, b) => (a['coins'] as int).compareTo(b['coins'] as int));
+int _coins = 100000; // enough to try every gift
 String? _name;
 final _history = <Map<String, dynamic>>[];
 final _purchases = <Map<String, dynamic>>[];
