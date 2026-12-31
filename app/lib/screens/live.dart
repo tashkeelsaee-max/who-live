@@ -284,8 +284,10 @@ class _LiveScreenState extends State<LiveScreen> {
               Padding(
                 padding: const EdgeInsets.all(8),
                 child: Row(children: [
-                  Flexible(
-                    child: GestureDetector(
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: GestureDetector(
                       onTap: () {
                         if (!isHost && hostId != null) showUser(context, hostId!);
                       },
@@ -302,8 +304,8 @@ class _LiveScreenState extends State<LiveScreen> {
                         ]),
                       ),
                     ),
+                    ),
                   ),
-                  const Spacer(),
                   if (pkOpponentName != null)
                     pill('PK  ${score[id] ?? 0} : ${score.entries.where((s) => s.key != id).map((s) => s.value).join()}'),
                   round(Icons.close, askClose),

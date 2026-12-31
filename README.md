@@ -9,7 +9,11 @@ Without the `API_URL` variable both are **demo builds**: fake data, no real vide
 
 ## Features
 Sign in with Google, TikTok, phone number (SMS) or username. Live rooms with chat, mute, remove, guests (up to 8),
-PK battles, 16 gifts, private chat, paid video calls, Coins and Gold wallet, block, report and ban.
+PK battles, 23 gifts (7 animated), UID search, follow, private chat, paid video calls, Coins and Gold wallet, block, report and ban.
+
+## Fastest server setup (testing)
+On https://render.com choose New > Blueprint and pick this repository. `render.yaml` fills in the settings;
+you only paste your keys. The free plan erases accounts and balances whenever it restarts.
 
 ## Set up the real app
 1. Run `server/` on a host with Node.js 22.13+ (`npm start`). Set the variables listed in `server/.env.example`.
