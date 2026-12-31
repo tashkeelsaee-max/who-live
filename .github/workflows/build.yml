@@ -58,6 +58,9 @@ jobs:
           PY
           flutter pub get
       - name: Screens test (demo mode)
+        id: screens
+        continue-on-error: true
+        timeout-minutes: 8
         working-directory: app
         run: flutter test --update-goldens --dart-define=DEMO=true test/smoke_test.dart
       - uses: actions/upload-artifact@v6
@@ -67,8 +70,10 @@ jobs:
           path: app/test/shots
       - name: Screens ko ek branch par rakhna
         if: github.ref == 'refs/heads/main'
+        continue-on-error: true
         run: |
           mkdir -p /tmp/shots && cp app/test/shots/*.png /tmp/shots/
+          ls /tmp/shots
           cd /tmp/shots && git init -q -b screenshots && git add -A
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm screenshots
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" screenshots

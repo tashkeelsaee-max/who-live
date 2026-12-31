@@ -17,8 +17,10 @@ Future<void> loadFonts() async {
 }
 
 void main() {
-  testWidgets('every main screen opens', (tester) async {
-    await loadFonts();
+  testWidgets('every main screen opens', timeout: const Timeout(Duration(minutes: 3)), (tester) async {
+    print('loading fonts');
+    await tester.runAsync(loadFonts);
+    print('starting app');
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 3;
@@ -31,11 +33,10 @@ void main() {
     }
 
     Future<void> shot(String name) async {
-      await tester.runAsync(() async {
-        for (final element in find.byType(Image).evaluate()) {
-          await precacheImage((element.widget as Image).image, element);
-        }
-      });
+      // ignore: avoid_print
+      print('screen: $name');
+      // give real file reading and image decoding a moment
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
       await settle();
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/$name.png'));
     }
@@ -48,6 +49,7 @@ void main() {
     }
 
     await app.main();
+    print('app started');
     await settle();
     await shot('1_login');
 
