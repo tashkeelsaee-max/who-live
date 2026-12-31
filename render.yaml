@@ -1,0 +1,29 @@
+# One-click server setup: Render > New > Blueprint > choose this repository.
+# The free plan erases the database when it restarts: use it for testing only.
+services:
+  - type: web
+    name: who-live-server
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - { key: NODE_VERSION, value: "22" }
+      - { key: TRUST_PROXY, value: "1" }
+      - { key: DEV_TOPUP, value: "0" }
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: ADMIN_KEY, generateValue: true }
+      - { key: LIVEKIT_URL, sync: false }
+      - { key: LIVEKIT_API_KEY, sync: false }
+      - { key: LIVEKIT_API_SECRET, sync: false }
+      - { key: GOOGLE_CLIENT_ID, sync: false }
+      - { key: GOOGLE_CLIENT_SECRET, sync: false }
+      - { key: TIKTOK_CLIENT_KEY, sync: false }
+      - { key: TIKTOK_CLIENT_SECRET, sync: false }
+      - { key: TWILIO_ACCOUNT_SID, sync: false }
+      - { key: TWILIO_AUTH_TOKEN, sync: false }
+      - { key: TWILIO_VERIFY_SID, sync: false }
+      - { key: PAY_EASYPAISA, sync: false }
+      - { key: PAY_JAZZCASH, sync: false }
+      - { key: PAY_BANK, sync: false }

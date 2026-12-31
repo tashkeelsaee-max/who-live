@@ -118,51 +118,72 @@ class _AuthScreenState extends State<AuthScreen> {
         enter();
       });
 
-  Widget provider(String label, IconData icon, Color background, Color foreground, VoidCallback onTap) => Padding(
+  Widget provider(String label, Widget icon, Color background, Color foreground, VoidCallback onTap) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: background, foregroundColor: foreground, minimumSize: const Size.fromHeight(50)),
+          style: FilledButton.styleFrom(backgroundColor: background, foregroundColor: foreground, minimumSize: const Size.fromHeight(52)),
           onPressed: busy ? null : onTap,
-          icon: Icon(icon),
-          label: Text(label),
+          icon: icon,
+          label: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
         ),
       );
 
+  Widget feature(IconData icon, String label) => Column(children: [
+        CircleAvatar(radius: 22, backgroundColor: Colors.white10, child: Icon(icon, color: pink)),
+        const SizedBox(height: 4),
+        Text(label, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+      ]);
+
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(32), children: [
-              Center(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(32),
-                  child: Image.asset('assets/logo.png', width: 220, height: 220, semanticLabel: 'Who Live'),
-                ),
+        body: LiveBackground(
+          child: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(24), children: [
+                  Center(
+                    child: Container(
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(34), boxShadow: const [BoxShadow(color: Color(0x883B82F6), blurRadius: 40)]),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(34),
+                        child: Image.asset('assets/logo.png', width: 190, height: 190, semanticLabel: 'Who Live'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                    feature(Icons.live_tv, 'Live'),
+                    feature(Icons.chat_bubble, 'Chat'),
+                    feature(Icons.videocam, 'Video call'),
+                    feature(Icons.card_giftcard, 'Gifts'),
+                  ]),
+                  const SizedBox(height: 24),
+                  provider('Continue with Google', const Text('G', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)), Colors.white, Colors.black87, () => oauth('google', 'Google')),
+                  provider('Continue with TikTok', const Icon(Icons.music_note), Colors.black, Colors.white, () => oauth('tiktok', 'TikTok')),
+                  provider('Continue with phone number', const Icon(Icons.phone_android), const Color(0xFF16A34A), Colors.white, phone),
+                  CheckboxListTile(
+                    value: adult,
+                    onChanged: (v) => setState(() => adult = v ?? false),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text('I am 18 or older (needed for a new account)'),
+                  ),
+                  if (useUsername) ...[
+                    TextField(controller: username, decoration: const InputDecoration(labelText: 'Username', prefixIcon: Icon(Icons.person))),
+                    const SizedBox(height: 8),
+                    TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Password (8+ characters)', prefixIcon: Icon(Icons.lock))),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(onPressed: busy ? null : submit, icon: const Icon(Icons.login), label: Text(signup ? 'Create account' : 'Log in')),
+                    TextButton(
+                      onPressed: () => setState(() => signup = !signup),
+                      child: Text(signup ? 'I already have an account' : 'Create a new account'),
+                    ),
+                  ] else
+                    TextButton.icon(onPressed: () => setState(() => useUsername = true), icon: const Icon(Icons.person), label: const Text('Use username instead')),
+                  if (busy) const Center(child: CircularProgressIndicator()),
+                ]),
               ),
-              const SizedBox(height: 32),
-              provider('Continue with Google', Icons.g_mobiledata, Colors.white, Colors.black, () => oauth('google', 'Google')),
-              provider('Continue with TikTok', Icons.music_note, Colors.black, Colors.white, () => oauth('tiktok', 'TikTok')),
-              provider('Continue with phone number', Icons.phone, const Color(0xFF16A34A), Colors.white, phone),
-              CheckboxListTile(
-                value: adult,
-                onChanged: (v) => setState(() => adult = v ?? false),
-                controlAffinity: ListTileControlAffinity.leading,
-                title: const Text('I am 18 or older (needed for a new account)'),
-              ),
-              if (useUsername) ...[
-                TextField(controller: username, decoration: const InputDecoration(labelText: 'Username')),
-                TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Password (8+ characters)')),
-                const SizedBox(height: 12),
-                FilledButton(onPressed: busy ? null : submit, child: Text(signup ? 'Create account' : 'Log in')),
-                TextButton(
-                  onPressed: () => setState(() => signup = !signup),
-                  child: Text(signup ? 'I already have an account' : 'Create a new account'),
-                ),
-              ] else
-                TextButton(onPressed: () => setState(() => useUsername = true), child: const Text('Use username instead')),
-              if (busy) const Center(child: CircularProgressIndicator()),
-            ]),
+            ),
           ),
         ),
       );

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:livekit_client/livekit_client.dart';
 import '../api.dart';
 import '../ui.dart';
+import 'profile.dart';
 
 /// Without a roomId you are the host of a new live
 class LiveScreen extends StatefulWidget {
@@ -23,6 +24,8 @@ class _LiveScreenState extends State<LiveScreen> {
   StreamSubscription? sub;
   bool closed = false;
   String hostName = '';
+  int? hostId;
+  bool guest = false;
   Map? flying; // the gift being animated
   int flight = 0;
 
@@ -39,6 +42,7 @@ class _LiveScreenState extends State<LiveScreen> {
       id = data['room']['id'];
       url = data['url'];
       hostName = data['room']['host']['username'];
+      hostId = data['room']['host']['id'];
       viewers = data['room']['viewers'];
       if (closed) {
         Api.post('/rooms/$id/leave').ignore();
@@ -107,7 +111,7 @@ class _LiveScreenState extends State<LiveScreen> {
           if (mounted) setState(() {});
           await room.connect(url!, e['token']);
           await publish();
-          if (mounted) setState(() {});
+          if (mounted) setState(() => guest = true);
         });
       case 'pk_invite':
         if (await confirm('${e['from']['host']['username']} invites you to a PK battle', 'Accept')) {
@@ -215,13 +219,18 @@ class _LiveScreenState extends State<LiveScreen> {
     showModalBottomSheet(
       context: context,
       builder: (c) => Column(mainAxisSize: MainAxisSize.min, children: [
-        ListTile(title: Text(user['username'])),
+        ListTile(leading: avatar(user['username']), title: Text(user['username']), subtitle: Text('UID ${user['uid'] ?? ''}')),
+        item(c, 'View profile', () async => await showUser(context, user['id'])),
         if (isHost) item(c, 'Mute', () async => await Api.post('/rooms/$id/mute', {'userId': user['id']})),
         if (isHost) item(c, 'Remove from live', () async => await Api.post('/rooms/$id/kick', {'userId': user['id']})),
         item(c, 'Block', () async => await Api.post('/users/${user['id']}/block')),
         item(c, 'Report', () async => await Api.post('/users/${user['id']}/report', {'reason': 'live chat, room $id'})),
       ]),
     );
+  }
+
+  Future<void> askClose() async {
+    if (!isHost || await confirm('End your live?', 'End live')) close();
   }
 
   void sendChat() {
@@ -275,16 +284,36 @@ class _LiveScreenState extends State<LiveScreen> {
               Padding(
                 padding: const EdgeInsets.all(8),
                 child: Row(children: [
-                  Flexible(child: pill('🔴 $hostName   👁 $viewers')),
+                  Flexible(
+                    child: GestureDetector(
+                      onTap: () {
+                        if (!isHost && hostId != null) showUser(context, hostId!);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(4, 4, 14, 4),
+                        decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(30)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          avatar(hostName, radius: 17),
+                          const SizedBox(width: 8),
+                          Flexible(child: Text(hostName, overflow: TextOverflow.ellipsis)),
+                          const SizedBox(width: 10),
+                          const Icon(Icons.visibility, size: 16),
+                          Text(' $viewers'),
+                        ]),
+                      ),
+                    ),
+                  ),
                   const Spacer(),
                   if (pkOpponentName != null)
                     pill('PK  ${score[id] ?? 0} : ${score.entries.where((s) => s.key != id).map((s) => s.value).join()}'),
-                  round(Icons.close, close),
+                  round(Icons.close, askClose),
                 ]),
               ),
               const Spacer(),
+              if (isHost || guest)
+                Align(alignment: Alignment.centerRight, child: MediaControls(room, key: ObjectKey(room))),
               SizedBox(
-                height: MediaQuery.sizeOf(context).height * 0.35,
+                height: MediaQuery.sizeOf(context).height * 0.28,
                 child: ListView(reverse: true, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
                   for (final m in messages)
                     Align(

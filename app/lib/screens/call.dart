@@ -48,6 +48,8 @@ class _CallScreenState extends State<CallScreen> {
   String? callId;
   StreamSubscription? sub;
   bool closed = false, connected = false;
+  Timer? clock;
+  int seconds = 0;
 
   @override
   void initState() {
@@ -84,7 +86,9 @@ class _CallScreenState extends State<CallScreen> {
     await room.connect(data['url'], data['token']);
     await room.localParticipant?.setCameraEnabled(true);
     await room.localParticipant?.setMicrophoneEnabled(true);
-    if (mounted) setState(() => connected = true);
+    if (!mounted) return;
+    setState(() => connected = true);
+    clock = Timer.periodic(const Duration(seconds: 1), (_) => setState(() => seconds++));
   }
 
   void close([String? reason]) {
@@ -98,6 +102,7 @@ class _CallScreenState extends State<CallScreen> {
   void dispose() {
     closed = true;
     sub?.cancel();
+    clock?.cancel();
     if (callId != null) Api.post('/calls/$callId/end').ignore();
     room.disconnect().then((_) => room.dispose());
     super.dispose();
@@ -105,10 +110,19 @@ class _CallScreenState extends State<CallScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.name)),
+        appBar: AppBar(title: Text(connected ? '${widget.name}   ${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}' : widget.name)),
         body: connected
-            ? VideoGrid(room)
-            : Center(child: Text(demo ? 'Demo: video call appears here' : 'Calling…')),
+            ? Stack(children: [
+                Positioned.fill(child: VideoGrid(room)),
+                Positioned(right: 8, bottom: 90, child: MediaControls(room)),
+              ])
+            : Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  avatar(widget.name, radius: 56),
+                  const SizedBox(height: 16),
+                  Text(demo ? 'Demo: video call appears here' : 'Calling…'),
+                ]),
+              ),
         floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
         floatingActionButton: FloatingActionButton(
           backgroundColor: Colors.red,

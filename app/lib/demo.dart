@@ -24,12 +24,18 @@ String? _name;
 final _history = <Map<String, dynamic>>[];
 final _purchases = <Map<String, dynamic>>[];
 final _dms = <Map<String, dynamic>>[];
-const _sara = {'id': 2, 'username': 'sara_demo', 'callRate': 60};
-const _ali = {'id': 3, 'username': 'ali_demo', 'callRate': 100};
+const _sara = {'id': 2, 'uid': 20481234, 'username': 'sara_demo', 'callRate': 60};
+const _ali = {'id': 3, 'uid': 30915678, 'username': 'ali_demo', 'callRate': 100};
+final _following = <int>{};
+
+Map<String, dynamic> _profile(Map<String, dynamic> u) => {
+      ...u, 'online': u['id'] == 2, 'followers': _following.contains(u['id']) ? 129 : 128, 'following': 12,
+      'isFollowing': _following.contains(u['id']),
+    };
 
 dynamic demoCall(String method, String path, Map<String, dynamic> body, Map<String, dynamic>? user,
     void Function(Map<String, dynamic>) emit) {
-  final Map<String, dynamic> me = {'id': 1, 'username': _name ?? user?['username'] ?? 'demo_user', 'callRate': 60};
+  final Map<String, dynamic> me = {'id': 1, 'uid': 10042024, 'username': _name ?? user?['username'] ?? 'demo_user', 'callRate': 60};
   Map<String, dynamic> room(String id, Map host, String title) =>
       {'id': id, 'title': title, 'host': host, 'viewers': 12, 'guests': [], 'pk': null};
   final parts = path.split('/');
@@ -43,7 +49,15 @@ dynamic demoCall(String method, String path, Map<String, dynamic> body, Map<Stri
   if (path == '/auth/oauth/finish') return {'token': 'demo', 'user': me};
   if (path == '/auth/phone/start') return <String, dynamic>{};
   if (path == '/auth/phone/verify') return {'token': 'demo', 'user': me};
-  if (path == '/me') return {...me, 'coins': _coins, 'gold': 1500};
+  if (path == '/me') return {...me, 'coins': _coins, 'gold': 1500, 'followers': 24, 'following': _following.length};
+  if (parts.length > 2 && (parts[1] == 'users' || parts[1] == 'uid')) {
+    final found = [_sara, _ali].where((u) => '${u[parts[1] == 'uid' ? 'uid' : 'id']}' == parts[2]);
+    if (found.isEmpty) throw Exception('User not found');
+    final id = found.first['id'] as int;
+    if (path.endsWith('/follow') && !_following.remove(id)) _following.add(id);
+    if (path.endsWith('/block') || path.endsWith('/report')) return <String, dynamic>{};
+    return _profile(found.first);
+  }
   if (path == '/me/name') {
     _name = body['username'];
     return {...me, 'username': _name};

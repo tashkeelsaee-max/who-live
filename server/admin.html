@@ -36,9 +36,9 @@ async function load() {
   try {
     const q = await api('GET', '/admin/queue');
     for (const id of ['topups', 'withdrawals', 'reports']) $(id).textContent = '';
-    for (const t of q.topups) card('topups', `#${t.id} ${t.username}: ${t.coins} coins for ${t.price} ${t.currency} via ${t.method}, transaction ID ${t.txn}`,
+    for (const t of q.topups) card('topups', `#${t.id} ${t.username} (UID ${t.uid}): ${t.coins} coins for ${t.price} ${t.currency} via ${t.method}, transaction ID ${t.txn}`,
       [['Money received: approve', `/admin/topups/${t.id}/approve`], ['Reject', `/admin/topups/${t.id}/reject`]]);
-    for (const w of q.withdrawals) card('withdrawals', `#${w.id} ${w.username}: ${w.gold} Gold to ${w.method} ${w.account}`,
+    for (const w of q.withdrawals) card('withdrawals', `#${w.id} ${w.username} (UID ${w.uid}): ${w.gold} Gold to ${w.method} ${w.account}`,
       [['I have paid', `/admin/withdrawals/${w.id}/approve`], ['Reject and refund', `/admin/withdrawals/${w.id}/reject`]]);
     for (const r of q.reports) card('reports', `User ${r.reporter} reported user ${r.target}: ${r.reason}`, [['Ban user', `/admin/ban/${r.target}`]]);
     $('msg').textContent = 'Loaded';

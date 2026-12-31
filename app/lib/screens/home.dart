@@ -6,6 +6,7 @@ import 'auth.dart';
 import 'call.dart';
 import 'chat.dart';
 import 'live.dart';
+import 'profile.dart';
 import 'wallet.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -52,7 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget liveGrid() => rooms.isEmpty
       ? ListView(physics: const AlwaysScrollableScrollPhysics(), children: const [
-          ListTile(title: Text('Nobody is live yet. Pull down to refresh.')),
+          Padding(padding: EdgeInsets.all(48), child: Column(children: [Icon(Icons.live_tv, size: 64, color: Colors.white38), SizedBox(height: 12), Text('Nobody is live yet. Pull down to refresh.')])),
         ])
       : GridView.extent(
           maxCrossAxisExtent: 260,
@@ -69,8 +70,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF7C3AED), Color(0xFFDB2777)])),
                     padding: const EdgeInsets.all(12),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('🔴 LIVE   👁 ${r['viewers']}'),
-                      const Expanded(child: Center(child: Icon(Icons.videocam, size: 48))),
+                      Row(children: [
+                        const Icon(Icons.sensors, size: 18, color: Color(0xFFFF4D4D)),
+                        const Text(' LIVE', style: TextStyle(fontWeight: FontWeight.bold)),
+                        const Spacer(),
+                        const Icon(Icons.visibility, size: 16),
+                        Text(' ${r['viewers']}'),
+                      ]),
+                      Expanded(child: Center(child: avatar(r['host']['username'], radius: 34))),
                       Text(r['host']['username'], style: const TextStyle(fontWeight: FontWeight.bold)),
                       Text(r['title'], maxLines: 1, overflow: TextOverflow.ellipsis),
                     ]),
@@ -83,17 +90,17 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget chatList() => ListView(physics: const AlwaysScrollableScrollPhysics(), children: [
         for (final c in chats)
           ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.chat_bubble)),
+            leading: avatar(c['peer']['username']),
             title: Text(c['peer']['username']),
             subtitle: Text(c['text'], maxLines: 1, overflow: TextOverflow.ellipsis),
             onTap: () => open(ChatScreen(peerId: c['peer']['id'], name: c['peer']['username'])),
           ),
-        const ListTile(title: Text('People', style: TextStyle(fontWeight: FontWeight.bold))),
+        const ListTile(leading: Icon(Icons.people), title: Text('People', style: TextStyle(fontWeight: FontWeight.bold))),
         for (final u in users)
           ListTile(
-            leading: Icon(Icons.circle, size: 12, color: u['online'] ? Colors.green : Colors.grey),
+            leading: GestureDetector(onTap: () => visit(u['id']), child: avatar(u['username'], online: u['online'] == true)),
             title: Text(u['username']),
-            subtitle: Text('Video call: ${u['callRate']} coins/min'),
+            subtitle: Text('UID ${u['uid']}  •  ${u['callRate']} coins/min'),
             onTap: () => open(ChatScreen(peerId: u['id'], name: u['username'])),
             trailing: IconButton(
               icon: const Icon(Icons.video_call),
@@ -101,6 +108,33 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
       ]);
+
+  Future<void> visit(int id) async {
+    await showUser(context, id);
+    if (mounted) refresh();
+  }
+
+  Future<void> search() async {
+    final input = TextEditingController();
+    final uid = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        icon: const Icon(Icons.search),
+        title: const Text('Find by UID'),
+        content: TextField(controller: input, autofocus: true, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '8-digit UID')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, input.text.trim()), child: const Text('Search')),
+        ],
+      ),
+    );
+    if (uid == null || !mounted) return;
+    if (!RegExp(r'^[0-9]{8}$').hasMatch(uid)) return toast(context, 'A UID has 8 digits');
+    await attempt(context, () async {
+      final found = await Api.get('/uid/$uid');
+      if (mounted) await visit(found['id']);
+    });
+  }
 
   Future<void> edit(String title, String initial, Future<void> Function(String) save) async {
     final input = TextEditingController(text: initial);
@@ -121,10 +155,22 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget profile() => ListView(padding: const EdgeInsets.all(16), children: [
-        const CircleAvatar(radius: 44, child: Icon(Icons.person, size: 44)),
+        Center(child: avatar('${me['username'] ?? ''}', radius: 48)),
         const SizedBox(height: 8),
         Text('${me['username'] ?? ''}', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
-        Text('ID ${me['id'] ?? ''}', textAlign: TextAlign.center),
+        Center(child: UidChip(me['uid'])),
+        const SizedBox(height: 8),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+              stat(context, 'Followers', me['followers']),
+              stat(context, 'Following', me['following']),
+              stat(context, 'Coins', me['coins']),
+              stat(context, 'Gold', me['gold']),
+            ]),
+          ),
+        ),
         ListTile(
           leading: const Icon(Icons.edit),
           title: const Text('Change username'),
@@ -154,7 +200,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Who Live')),
+        appBar: AppBar(
+          title: Row(children: [
+            ClipRRect(borderRadius: BorderRadius.circular(9), child: Image.asset('assets/logo.png', width: 36, height: 36)),
+            const SizedBox(width: 10),
+            const Text('Who Live', style: TextStyle(fontWeight: FontWeight.bold)),
+          ]),
+          actions: [IconButton(tooltip: 'Find by UID', onPressed: search, icon: const Icon(Icons.search))],
+        ),
         body: switch (tab) {
           0 => RefreshIndicator(onRefresh: refresh, child: liveGrid()),
           1 => RefreshIndicator(onRefresh: refresh, child: chatList()),

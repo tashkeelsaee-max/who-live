@@ -224,3 +224,19 @@ test('private chat, block, mute', async () => {
   assert.equal((await t.api(a, 'POST', `/dm/${b.user.id}`, { text: 'again' })).status, 403);
   t.close();
 });
+
+test('UID: unique 8 digits, search, follow, block hides', async () => {
+  const t = await setup();
+  const a = await t.signup('aaa'), b = await t.signup('bbb');
+  assert.match(String(a.user.uid), /^\d{8}$/);
+  assert.notEqual(a.user.uid, b.user.uid);
+  assert.equal((await t.api(a, 'GET', `/uid/${b.user.uid}`)).data.username, 'bbb');
+  const followed = (await t.api(a, 'POST', `/users/${b.user.id}/follow`)).data;
+  assert.equal(followed.followers, 1);
+  assert.equal(followed.isFollowing, true);
+  assert.equal((await t.api(a, 'POST', `/users/${b.user.id}/follow`)).data.followers, 0);
+  assert.equal((await t.api(a, 'POST', `/users/${a.user.id}/follow`)).status, 400);
+  await t.api(b, 'POST', `/users/${a.user.id}/block`);
+  assert.equal((await t.api(a, 'GET', `/uid/${b.user.uid}`)).status, 404);
+  t.close();
+});

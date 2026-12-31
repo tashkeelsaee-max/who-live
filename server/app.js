@@ -1,7 +1,7 @@
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
-import { openDb, tx } from './db.js';
+import { openDb, tx, assignUid } from './db.js';
 import { signJwt, verifyJwt, hashPassword, checkPassword } from './auth.js';
 import { livekit } from './livekit.js';
 import { providers, HttpError, fail } from './providers.js';
@@ -52,7 +52,19 @@ export function createApp(cfg) {
   const all = (sql, ...a) => db.prepare(sql).all(...a);
   const run = (sql, ...a) => db.prepare(sql).run(...a);
   const userById = (id) => q('SELECT * FROM users WHERE id=?', id);
-  const publicUser = (u) => ({ id: u.id, username: u.username, callRate: u.call_rate });
+  const publicUser = (u) => ({ id: u.id, uid: u.uid, username: u.username, callRate: u.call_rate });
+  const count = (sql, id) => q(sql, id).n;
+  const profile = (viewer, u) => ({
+    ...publicUser(u), online: streams.has(u.id),
+    followers: count('SELECT COUNT(*) AS n FROM follows WHERE target=?', u.id),
+    following: count('SELECT COUNT(*) AS n FROM follows WHERE follower=?', u.id),
+    isFollowing: !!q('SELECT 1 FROM follows WHERE follower=? AND target=?', viewer, u.id),
+  });
+  const newUser = (username, pass) => {
+    const { lastInsertRowid } = run('INSERT INTO users(username,pass) VALUES(?,?)', username, pass);
+    assignUid(db, lastInsertRowid);
+    return userById(lastInsertRowid);
+  };
   const blocked = (a, b) => !!q('SELECT 1 FROM blocks WHERE (user_id=? AND blocked_id=?) OR (user_id=? AND blocked_id=?)', a, b, b, a);
 
   function send(userId, event) {
@@ -142,9 +154,9 @@ export function createApp(cfg) {
     }
     needAdult(adult);
     return tx(db, () => {
-      const { lastInsertRowid } = run('INSERT INTO users(username,pass) VALUES(?,?)', `user_${randomBytes(5).toString('hex')}`, '');
-      run('INSERT INTO identities VALUES(?,?,?)', provider, subject, lastInsertRowid);
-      return session(userById(lastInsertRowid));
+      const u = newUser(`user_${randomBytes(5).toString('hex')}`, '');
+      run('INSERT INTO identities VALUES(?,?,?)', provider, subject, u.id);
+      return session(u);
     });
   }
 
@@ -154,8 +166,7 @@ export function createApp(cfg) {
     const { username, password } = creds(body);
     needAdult(body.adult);
     if (q('SELECT 1 FROM users WHERE username=?', username)) fail(409, 'That username is taken');
-    const { lastInsertRowid } = run('INSERT INTO users(username,pass) VALUES(?,?)', username, hashPassword(password));
-    return session(userById(lastInsertRowid));
+    return session(newUser(username, hashPassword(password)));
   }, true);
 
   on('POST', '/login', ({ body }) => {
@@ -237,7 +248,20 @@ export function createApp(cfg) {
     return publicUser(userById(user.id));
   });
 
-  on('GET', '/me', ({ user }) => ({ ...publicUser(user), coins: user.coins, gold: user.gold }));
+  on('GET', '/me', ({ user }) => ({ ...profile(user.id, user), coins: user.coins, gold: user.gold }));
+
+  // ---- Profiles, search by UID, follow ----
+  const visible = (viewer, u) => (u && !u.banned && !blocked(viewer.id, u.id) ? u : fail(404, 'User not found'));
+  on('GET', '/users/:id', ({ user, params: [id] }) => profile(user.id, visible(user, userById(Number(id)))));
+  on('GET', '/uid/:uid', ({ user, params: [uid] }) => profile(user.id, visible(user, q('SELECT * FROM users WHERE uid=?', Number(uid)))));
+  on('POST', '/users/:id/follow', ({ user, params: [id] }) => {
+    const target = visible(user, userById(Number(id)));
+    if (target.id === user.id) fail(400, 'You cannot follow yourself');
+    if (q('SELECT 1 FROM follows WHERE follower=? AND target=?', user.id, target.id)) {
+      run('DELETE FROM follows WHERE follower=? AND target=?', user.id, target.id);
+    } else run('INSERT INTO follows VALUES(?,?)', user.id, target.id);
+    return profile(user.id, target);
+  });
   on('GET', '/gifts', () => GIFTS);
   on('GET', '/users', ({ user }) =>
     all('SELECT * FROM users WHERE id<>? AND banned=0 LIMIT 100', user.id)
@@ -467,6 +491,7 @@ export function createApp(cfg) {
   // ---- Safety ----
   on('POST', '/users/:id/block', ({ user, params: [id] }) => {
     run('INSERT OR IGNORE INTO blocks VALUES(?,?)', user.id, Number(id));
+    run('DELETE FROM follows WHERE (follower=? AND target=?) OR (follower=? AND target=?)', user.id, Number(id), Number(id), user.id);
     return {};
   });
   on('POST', '/users/:id/report', ({ user, params: [id], body }) => {
@@ -478,8 +503,8 @@ export function createApp(cfg) {
   // ---- Admin (x-admin-key header) ----
   on('GET', '/admin/queue', () => ({
     reports: all('SELECT * FROM reports ORDER BY id DESC LIMIT 100'),
-    topups: all("SELECT t.*, u.username FROM topups t JOIN users u ON u.id=t.user_id WHERE status='pending' ORDER BY t.id"),
-    withdrawals: all("SELECT w.*, u.username FROM withdrawals w JOIN users u ON u.id=w.user_id WHERE status='pending' ORDER BY w.id"),
+    topups: all("SELECT t.*, u.username, u.uid FROM topups t JOIN users u ON u.id=t.user_id WHERE status='pending' ORDER BY t.id"),
+    withdrawals: all("SELECT w.*, u.username, u.uid FROM withdrawals w JOIN users u ON u.id=w.user_id WHERE status='pending' ORDER BY w.id"),
   }), 'admin');
   // Only a pending row can be decided, so nothing is ever credited or refunded twice
   function decide(table, id, action, apply) {

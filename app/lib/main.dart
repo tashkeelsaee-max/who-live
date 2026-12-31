@@ -3,6 +3,7 @@ import 'api.dart';
 import 'screens/auth.dart';
 import 'screens/call.dart';
 import 'screens/home.dart';
+import 'ui.dart';
 
 final navigator = GlobalKey<NavigatorState>();
 
@@ -23,7 +24,7 @@ Future<void> main() async {
     builder: (context, child) => demo
         ? Banner(message: 'DEMO', location: BannerLocation.topEnd, child: child!)
         : child!,
-    theme: ThemeData(colorSchemeSeed: const Color(0xFF7C3AED), brightness: Brightness.dark),
+    theme: appTheme,
     home: Api.token == null ? const AuthScreen() : const HomeScreen(),
   ));
 }
